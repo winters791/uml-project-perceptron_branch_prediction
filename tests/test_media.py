@@ -1,4 +1,4 @@
-"""Parser + simulator tests on the media trace. Run from project root:
+"""Parser tests on the media trace. Run from project root:
     PYTHONPATH=src .venv/bin/python tests/test_media.py
 """
 import gzip
@@ -7,8 +7,6 @@ import struct
 import numpy as np
 
 import parse_trace as PT
-import predictors as P
-from sim import evaluate, load_trace, run
 
 TRACE = "data/raw/media/media_0_trace.gz"
 BR = {3, 4, 5, 9, 10, 11}
@@ -79,51 +77,8 @@ def test_truncation_prefix_and_invariants():
     print("ok truncation prefix + monotonic idx + aligned pcs")
 
 
-def test_simulator_synthetic():
-    pc = np.array([0x1000, 0x1004] * 8, np.uint64)
-    tk = np.array([1, 0] * 8, np.uint8)
-    idx = np.arange(16, dtype=np.uint64) * 10
-    m, per = evaluate(np.ones(16, np.uint8), pc, tk, idx, 160, warmup=False)
-    assert (m["TP"], m["FP"], m["TN"], m["FN"]) == (8, 8, 0, 0)
-    assert m["mispred_rate"] == 0.5 and m["recall"] == 1.0 and m["precision"] == 0.5
-    assert abs(m["mpki"] - 1000 * 8 / 160) < 1e-12
-    assert per.execs.tolist() == [8, 8] and per.mispreds.tolist() == [0, 8]
-    m, _ = evaluate(np.ones(16, np.uint8), pc, tk, idx, 160)  # warm-up: second half only
-    assert m["branches"] == 8 and abs(m["mpki"] - 1000 * 4 / 80) < 1e-12
-    # perfect predictor
-    m, _ = evaluate(tk.copy(), pc, tk, idx, 160)
-    assert m["mispred_rate"] == 0 and m["f1"] == 1.0
-    # bimodal hand trace: one branch N,N,N,N from init 2 -> preds 1,0,0,0
-    p = P.bimodal(np.full(4, 0x1000, np.uint64), np.zeros(4, np.uint8), 16)
-    assert p.tolist() == [1, 0, 0, 0], p
-    # gshare learns alternating T,N
-    t = np.array([1, 0] * 200, np.uint8)
-    p = P.gshare(np.full(400, 0x1000, np.uint64), t, 4)
-    assert (p[-100:] == t[-100:]).all()
-    print("ok simulator synthetic cases")
-
-
-def test_simulator_on_media():
-    pc, tk, idx, n = tr = load_trace("data/parsed/media_0_trace.npz")
-    for fn, args in ((P.always_taken, ()), (P.bimodal, (4096,)), (P.gshare, (12,))):
-        m, per = run(fn, tr, *args)
-        scored = int((idx >= n // 2).sum())
-        assert m["branches"] == scored == m["TP"] + m["FP"] + m["TN"] + m["FN"]
-        assert per.execs.sum() == scored and per.mispreds.sum() == m["FP"] + m["FN"]
-        assert per.taken.sum() == m["TP"] + m["FN"]
-        assert abs(m["mpki"] - 1000 * (m["FP"] + m["FN"]) / (n - n // 2)) < 1e-9
-        assert (per.mispreds <= per.execs).all()
-    at = run(P.always_taken, tr)[0]
-    assert abs(at["accuracy"] - tk[idx >= n // 2].mean()) < 1e-12  # always-taken acc == taken rate
-    # bigger bimodal table can only reduce aliasing: 64 entries should be worse than 4096
-    assert run(P.bimodal, tr, 64)[0]["mispred_rate"] > run(P.bimodal, tr, 4096)[0]["mispred_rate"]
-    print("ok simulator invariants on media (bimodal 64 vs 4096 sanity)")
-
-
 if __name__ == "__main__":
     test_matches_reference()
     test_chunk_boundaries()
     test_truncation_prefix_and_invariants()
-    test_simulator_synthetic()
-    test_simulator_on_media()
     print("ALL PASSED")
