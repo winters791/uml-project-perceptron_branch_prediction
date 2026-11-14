@@ -1,0 +1,51 @@
+PYTHONPATH=src .venv/bin/python src/sweep.py --traces int_21_trace int_1_trace int_0_trace int_23_trace int_26_trace
+int_21_trace: 246 configs to run
+  int_21_trace: 25/246
+  int_21_trace: 50/246
+  int_21_trace: 75/246
+  int_21_trace: 100/246
+  int_21_trace: 125/246
+  int_21_trace: 150/246
+  int_21_trace: 175/246
+  int_21_trace: 200/246
+  int_21_trace: 225/246
+int_1_trace: 246 configs to run
+  int_1_trace: 25/246
+  int_1_trace: 50/246
+  int_1_trace: 75/246
+  int_1_trace: 100/246
+  int_1_trace: 125/246
+  int_1_trace: 150/246
+  int_1_trace: 175/246
+  int_1_trace: 200/246
+  int_1_trace: 225/246
+int_0_trace: 246 configs to run
+  int_0_trace: 25/246
+  int_0_trace: 50/246
+  int_0_trace: 75/246
+  int_0_trace: 100/246
+  int_0_trace: 125/246
+  int_0_trace: 150/246
+  int_0_trace: 175/246
+  int_0_trace: 200/246
+  int_0_trace: 225/246
+int_23_trace: 246 configs to run
+  int_23_trace: 25/246
+  int_23_trace: 50/246
+  int_23_trace: 75/246
+  int_23_trace: 100/246
+  int_23_trace: 125/246
+  int_23_trace: 150/246
+  int_23_trace: 175/246
+  int_23_trace: 200/246
+  int_23_trace: 225/246
+int_26_trace: 246 configs to run
+  int_26_trace: 25/246
+  int_26_trace: 50/246
+  int_26_trace: 75/246
+  int_26_trace: 100/246
+  int_26_trace: 125/246
+  int_26_trace: 150/246
+  int_26_trace: 175/246
+  int_26_trace: 200/246
+  int_26_trace: 225/246

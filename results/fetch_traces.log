@@ -1,0 +1,23 @@
+Timed out: no response from the server for None seconds.
+FAILED compress
+Error:
+
+	HTTPSConnectionPool(host='drive.google.com', port=443): Max retries
+	exceeded with url: /uc?id=1TA1n-6U2aoBUoPpCEGyberAKYIYhi3I3 (Caused by
+	NameResolutionError("HTTPSConnection(host='drive.google.com',
+	port=443): Failed to resolve 'drive.google.com' ([Errno 8] nodename
+	nor servname provided, or not known)"))
+
+To report issues, please visit https://github.com/wkentaro/gdown/issues.
+FAILED fp
+Error:
+
+	HTTPSConnectionPool(host='drive.google.com', port=443): Max retries
+	exceeded with url: /uc?id=15lDyv-PH_bfnPXweIHwS97ZATX_T94hj (Caused by
+	NameResolutionError("HTTPSConnection(host='drive.google.com',
+	port=443): Failed to resolve 'drive.google.com' ([Errno 8] nodename
+	nor servname provided, or not known)"))
+
+To report issues, please visit https://github.com/wkentaro/gdown/issues.
+FAILED infra
+DONE

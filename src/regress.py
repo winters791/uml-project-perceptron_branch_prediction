@@ -14,8 +14,11 @@ from sklearn.preprocessing import PolynomialFeatures
 
 def design(d, with_tage):
     X = pd.DataFrame(dict(log2N=np.log2(d.N), h=d.h))
-    if with_tage:
+    if with_tage == "tage":
         X["tage_mpki"] = d.tage_mpki
+    if with_tage == "trace":  # one 0/1 column per trace: each program gets its own baseline level
+        for t in sorted(d.trace.unique())[1:]:
+            X[t.removesuffix("_trace")] = (d.trace == t).astype(int)
     return X
 
 
@@ -31,8 +34,8 @@ def main():
     d["tage_mpki"] = d.trace.str.removesuffix("_trace").map(tage)
     d["config"] = d.N.astype(str) + "_" + d.h.astype(str)  # whole configs are held out, so no config is in train and test
     tr, te = next(GroupShuffleSplit(test_size=0.25, random_state=0).split(d, groups=d.config))
-    specs = [("linear: log2N + h", 1, False), ("polynomial deg 2: log2N, h", 2, False),
-             ("polynomial deg 2 + TAGE MPKI", 2, True)]
+    specs = [("linear: log2N + h", 1, None), ("polynomial deg 2: log2N, h", 2, None),
+             ("polynomial deg 2 + TAGE MPKI", 2, "tage"), ("polynomial deg 2 + trace dummies", 2, "trace")]
     rows, fits = [], {}
     for name, deg, tg in specs:
         X = design(d, tg)

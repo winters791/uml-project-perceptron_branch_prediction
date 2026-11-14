@@ -104,7 +104,7 @@ def weight_heatmap(traces, outdir, n_rows=1024, h=32, top=10):
         u, cnt = np.unique(pc[mask], return_counts=True)
         sel = u[np.argsort(cnt)[::-1][:top]]
         rows = ((sel >> np.uint64(2)) % np.uint64(n_rows)).astype(int)
-        im = ax.imshow(np.abs(W[rows, 1:]), aspect="auto", cmap="viridis")
+        im = ax.imshow(np.abs(W[rows, 1:]), aspect="auto", cmap="viridis", extent=(0.5, h + 0.5, top - 0.5, -0.5))
         ax.set(xlabel="history position (1 = most recent branch)", ylabel="branch (most executed first)",
                title=f"{tr.removesuffix('_trace')}: |weight| by history position")
         ax.set_yticks(range(top), [hex(int(p)) for p in sel], fontsize=6)

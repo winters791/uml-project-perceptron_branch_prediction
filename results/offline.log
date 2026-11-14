@@ -1,0 +1,21 @@
+PYTHONPATH=src .venv/bin/python src/offline.py --traces int_21_trace int_1_trace int_0_trace int_23_trace int_26_trace
+branch 1/20 int_21_trace 0x2a3328: Percep=0.73, Majori=0.54, Logist=0.73, Bernou=0.69, kNN=0.72, Linear=0.73, SVC (R=0.74, Decisi=0.74, Random=0.72, AdaBoo=0.73, XGBoos=0.74, MLP=0.72
+branch 2/20 int_1_trace 0xfffff0d8f288: Percep=0.75, Majori=0.71, Logist=0.61, Bernou=0.53, kNN=0.53, Linear=0.61, SVC (R=0.46, Decisi=0.50, Random=0.47, AdaBoo=0.61, XGBoos=0.51, MLP=0.47
+branch 3/20 int_21_trace 0x2a32d0: Percep=0.77, Majori=0.74, Logist=0.77, Bernou=0.74, kNN=0.76, Linear=0.77, SVC (R=0.78, Decisi=0.78, Random=0.77, AdaBoo=0.77, XGBoos=0.78, MLP=0.76
+branch 4/20 int_21_trace 0x29fc2c: Percep=0.76, Majori=0.73, Logist=0.75, Bernou=0.66, kNN=0.73, Linear=0.75, SVC (R=0.76, Decisi=0.76, Random=0.76, AdaBoo=0.75, XGBoos=0.76, MLP=0.76
+branch 5/20 int_1_trace 0xfffff0d8f1d0: Percep=0.68, Majori=0.61, Logist=0.67, Bernou=0.64, kNN=0.62, Linear=0.67, SVC (R=0.67, Decisi=0.68, Random=0.67, AdaBoo=0.67, XGBoos=0.69, MLP=0.68
+branch 6/20 int_1_trace 0xfffff0d8f184: Percep=0.81, Majori=0.77, Logist=0.81, Bernou=0.75, kNN=0.78, Linear=0.82, SVC (R=0.81, Decisi=0.81, Random=0.81, AdaBoo=0.81, XGBoos=0.81, MLP=0.80
+branch 7/20 int_21_trace 0x2a32d4: Percep=0.86, Majori=0.59, Logist=0.85, Bernou=0.81, kNN=0.86, Linear=0.85, SVC (R=0.87, Decisi=0.86, Random=0.86, AdaBoo=0.85, XGBoos=0.87, MLP=0.86
+branch 8/20 int_21_trace 0x2a332c: Percep=0.82, Majori=0.50, Logist=0.80, Bernou=0.76, kNN=0.85, Linear=0.80, SVC (R=0.85, Decisi=0.84, Random=0.85, AdaBoo=0.80, XGBoos=0.86, MLP=0.84
+branch 9/20 int_1_trace 0xfffff0d8f2cc: Percep=0.73, Majori=0.67, Logist=0.72, Bernou=0.71, kNN=0.71, Linear=0.72, SVC (R=0.75, Decisi=0.74, Random=0.73, AdaBoo=0.71, XGBoos=0.75, MLP=0.73
+branch 10/20 int_23_trace 0x47ac48: Percep=0.72, Majori=0.64, Logist=0.67, Bernou=0.61, kNN=0.68, Linear=0.67, SVC (R=0.68, Decisi=0.69, Random=0.67, AdaBoo=0.66, XGBoos=0.68, MLP=0.68
+branch 11/20 int_21_trace 0x2a32ec: Percep=0.73, Majori=0.54, Logist=0.73, Bernou=0.67, kNN=0.74, Linear=0.73, SVC (R=0.75, Decisi=0.76, Random=0.76, AdaBoo=0.72, XGBoos=0.77, MLP=0.75
+branch 12/20 int_21_trace 0x2a3344: Percep=0.72, Majori=0.59, Logist=0.71, Bernou=0.69, kNN=0.74, Linear=0.71, SVC (R=0.76, Decisi=0.75, Random=0.75, AdaBoo=0.70, XGBoos=0.76, MLP=0.75
+branch 13/20 int_21_trace 0x2a2bd4: Percep=0.61, Majori=0.62, Logist=0.62, Bernou=0.61, kNN=0.63, Linear=0.62, SVC (R=0.63, Decisi=0.62, Random=0.64, AdaBoo=0.62, XGBoos=0.64, MLP=0.64
+branch 14/20 int_23_trace 0x47ac98: Percep=0.76, Majori=0.64, Logist=0.74, Bernou=0.68, kNN=0.72, Linear=0.73, SVC (R=0.75, Decisi=0.75, Random=0.75, AdaBoo=0.73, XGBoos=0.76, MLP=0.75
+branch 15/20 int_1_trace 0xfffff0d8f240: Percep=0.95, Majori=0.95, Logist=0.95, Bernou=0.71, kNN=0.95, Linear=0.95, SVC (R=0.95, Decisi=0.95, Random=0.95, AdaBoo=0.95, XGBoos=0.95, MLP=0.94
+branch 16/20 int_1_trace 0xfffff0d8f0ac: Percep=0.91, Majori=0.91, Logist=0.91, Bernou=0.63, kNN=0.91, Linear=0.91, SVC (R=0.91, Decisi=0.91, Random=0.91, AdaBoo=0.91, XGBoos=0.91, MLP=0.91
+branch 17/20 int_21_trace 0x2a2b7c: Percep=0.65, Majori=0.66, Logist=0.68, Bernou=0.64, kNN=0.67, Linear=0.68, SVC (R=0.71, Decisi=0.70, Random=0.70, AdaBoo=0.67, XGBoos=0.72, MLP=0.70
+branch 18/20 int_0_trace 0xfffff21fcc90: Percep=0.94, Majori=0.89, Logist=0.93, Bernou=0.83, kNN=0.94, Linear=0.93, SVC (R=0.94, Decisi=0.94, Random=0.94, AdaBoo=0.93, XGBoos=0.94, MLP=0.94
+branch 19/20 int_23_trace 0x47acc8: Percep=0.58, Majori=0.52, Logist=0.55, Bernou=0.53, kNN=0.56, Linear=0.55, SVC (R=0.57, Decisi=0.56, Random=0.56, AdaBoo=0.55, XGBoos=0.57, MLP=0.57
+branch 20/20 int_21_trace 0x2a2bb8: Percep=0.84, Majori=0.83, Logist=0.84, Bernou=0.81, kNN=0.85, Linear=0.84, SVC (R=0.88, Decisi=0.88, Random=0.88, AdaBoo=0.84, XGBoos=0.89, MLP=0.88

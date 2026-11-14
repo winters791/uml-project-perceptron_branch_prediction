@@ -1,16 +1,16 @@
 # PROGRESS (updated 14 Nov 2026)
 
-- [x] Phase 1: parser, EDA on dev traces
-- [~] Phase 1b: `int.tar.xz` downloading to `data/raw/` (gdown, ~5 GB, background). Then extract int_21/1/0/23/26, parse, EDA.
-- [x] Phase 2 code: `src/predictors.py`, `src/sim.py` (tested on dev traces only)
-- [x] Phase 3 code: tests (11 pass), `src/sweep.py`, `src/figures.py`, `src/synthetic.py` (XOR demo: perceptron 0.50 on C, gshare 0.95)
-- [x] Phase 4-5 code: `src/offline.py`, `separability.py`, `cluster.py`, `regress.py` (smoke-tested on dev traces)
-- [ ] Run everything on the int traces (`make all` once traces are parsed)
-- [ ] Phase 6: report, docs/LEARN.md, notebooks/02_results.ipynb, README
+All phases done and run on the five int traces (int_21, int_1, int_0, int_23, int_26; 20M-instruction cap).
 
-Notes
-- xgboost works (brew libomp installed).
-- Parser output-array comment fixed: cap = len//12+1 is safe because only *conditional branch* records (min 12 bytes) are stored.
-- Main results use only the five int traces. Dev traces were used only for smoke tests (no dev results saved).
+- [x] 1b: int traces extracted from `data/raw/int.tar.xz`, parsed, reference MPKI verified
+- [x] 2: predictors, simulator, `results/baselines.csv`
+- [x] 3: 11 tests pass; `results/sweep.csv` (1,230 runs); figures: budget, history, theta, difficulty, heatmap
+- [x] 4: `results/offline.csv` (20 branches x 12 models), separability study
+- [x] 5: clustering (Ward k=2, DBSCAN eps 1.62), regression
+- [x] 6: `report/report.md` + `.pdf` (via Chrome headless; no pandoc), `docs/LEARN.md`, `notebooks/02_results.ipynb` (executes in ~4 s), README, Makefile
 
-Open issues: none yet.
+Key numbers: 4 KB mean misprediction bimodal 9.3% / gshare 7.9% / perceptron 6.8%; XOR demo perceptron 0.50 vs gshare 0.95; offline best F1 0.634 (XGBoost) vs online perceptron 0.594.
+
+Honest findings to remember: gshare is worse than bimodal on int_21; perceptron gain over gshare has no trend with difficulty; no real XOR-like branch found (max linear/non-linear gap 4.7 pts); regression R² is tiny without a per-trace term.
+
+Open: delete `data/raw/int.tar.xz`, `media.tar.xz`, `compress...part` and `src/fetch_traces.sh` only if Uday agrees. The 20M cap means my scored window (10M-20M instr) differs from the CBP reference.

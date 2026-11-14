@@ -1,0 +1,5 @@
+predictor,acc_on_C,acc_on_A_B
+perceptron_h8,0.4989,0.49895
+perceptron_h32,0.5047,0.503
+gshare_h8,0.9508,0.49655
+bimodal,0.5603,0.49865
