@@ -94,7 +94,7 @@ def parse_trace(path, max_instr=20_000_000):
             if not data:
                 hit_eof = True
             buf = np.frombuffer(tail + data, dtype=np.uint8)
-            cap = len(buf) // 12 + 1  # shortest possible record is 12 bytes
+            cap = len(buf) // 12 + 1  # we store only cond. branches; the shortest one is 12 bytes (pc 8, type 1, taken 1, n_in 1, n_out 1)
             pc_o = np.empty(cap, np.uint64)
             tk_o = np.empty(cap, np.uint8)
             ix_o = np.empty(cap, np.uint64)
