@@ -17,3 +17,10 @@ make all                     # tests, EDA, baselines, sweeps, figures, offline M
 ```
 Individual targets: `make test|eda|baselines|sweep|figures|offline|separability|cluster|regress`.
 The sweep is resumable (rows are appended to `results/sweep.csv`).
+
+## Report
+The submitted report is `report/UML501_Perceptron_Branch_Prediction_Report.pdf`, built from `report/latex/main.tex`
+(TIET class `tietreport.cls`, figures copied from `figures/`). To rebuild it:
+```bash
+cd report/latex && tectonic -X compile main.tex && cp main.pdf ../UML501_Perceptron_Branch_Prediction_Report.pdf
+```

@@ -1,0 +1,1171 @@
+\documentclass{tietreport}
+
+% Images
+\usepackage{graphicx}
+\graphicspath{{figures/}}
+
+% Tables, lists, diagrams
+\usepackage{array}
+\usepackage{tabularx}
+\usepackage{float}
+\usepackage{enumitem}
+\usepackage{xcolor}
+\usepackage{listings}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta,positioning}
+
+\newcolumntype{L}{>{\raggedright\arraybackslash}X}
+\renewcommand{\arraystretch}{1.25}
+\setlist{itemsep=2pt, topsep=4pt}
+
+% No blank filler pages between chapters (keeps the report compact)
+\let\cleardoublepage\clearpage
+\geometry{top=1.25in, bottom=1in, headsep=0.3in}
+\setlength{\textfloatsep}{10pt plus 2pt minus 2pt}
+\setlength{\floatsep}{8pt plus 2pt minus 2pt}
+
+\lstset{
+  basicstyle=\ttfamily\footnotesize,
+  keywordstyle=\color{blue!60!black}\bfseries,
+  commentstyle=\color{green!40!black}\itshape,
+  frame=single,
+  breaklines=true,
+  columns=fullflexible,
+  showstringspaces=false,
+  numbers=left,
+  numberstyle=\tiny\color{gray}
+}
+
+%% ==================================================
+%% PROJECT DETAILS
+%% ==================================================
+
+\TitlePageHeader{%
+  UML501 - Machine Learning Project Report%
+}
+
+\ProjectTitle{%
+  Perceptron Branch Prediction%
+}
+
+\ProjectSubTitle{%
+  Learning to Predict Conditional Branches on CBP2025 Traces:\\
+  A Comparison with Classic and Offline Machine-Learning Predictors%
+}
+
+\author{%
+  \texttt{1024030698} Udaypratap Singh%
+}
+
+\TitlePageSubText{%
+  Group: \texttt{3C41} BE Third Year, CoE%
+}
+
+\AdvisorName{%
+  Mrs. Reeta%
+}
+
+\TitlePageFooterText{%
+  \includegraphics[width=3.4cm]{tiet_logo.png} \\[0.4cm]
+  {%
+    \large End-Semester Evaluation \\[0.2cm]
+    \bfseries Computer Science and Engineering
+    Department%
+  } \\[0.15cm]
+  Thapar Institute of Engineering and Technology,
+  Patiala%
+}
+
+\setcounter{tocdepth}{1}
+\titlespacing*{\chapter}{0pt}{-60pt}{18pt}
+\newcommand{\code}[1]{\texttt{#1}}
+
+%% ==================================================
+
+\begin{document}
+
+\maketitle
+
+{\linespread{0.92}\selectfont\tableofcontents}
+\listoffigures
+\listoftables
+
+% =====================================================
+% CHAPTER 1: INTRODUCTION
+% =====================================================
+
+\chapter{Introduction}
+
+\section{Background and Context}
+
+A modern processor works like an assembly line: while one
+instruction is being executed, the next fifteen to twenty
+are already being fetched and decoded behind it. This only
+works if the processor knows \emph{which} instructions come
+next. At a conditional branch (an \code{if} statement or a
+loop test) it does not know yet, because the condition has
+not been computed. The processor therefore \emph{guesses}.
+If the guess is right, nothing is lost; if it is wrong, all
+the work done on the wrong path is thrown away, costing
+roughly 15--20 clock cycles. Branches are frequent, so this
+accuracy matters a great deal.
+
+Seen from a machine-learning point of view, branch
+prediction is a \textbf{binary classification} problem. The
+label is \emph{taken} or \emph{not taken}; the features are
+the address of the branch and the outcomes of the branches
+executed just before it (the \emph{global history}). What
+makes it unusual is the setting: the classifier must answer
+in a fraction of a clock cycle, fit in a few kilobytes of
+on-chip memory, and learn \emph{online} from every outcome,
+with no separate training phase.
+
+The classic hardware solution is a table of 2-bit
+saturating counters. In 2001, Jim\'enez and Lin proposed
+replacing these counters with \textbf{perceptrons}, the
+simplest neural network, one per branch, fed the global
+history as $\pm1$ inputs~\cite{jimenez2001}. Their key
+observation was that a perceptron's storage grows
+\emph{linearly} with history length, whereas a
+counter-based table must double for every extra history
+bit. This allows much longer histories at the same cost.
+
+\subsection{Problem Statement}
+
+Given real program traces, can a perceptron predictor
+written from scratch beat the classic counter-based
+predictors at the same hardware budget? How close does
+this tiny online learner come to full offline
+machine-learning models such as random forests, SVMs and
+MLPs, which see all the data at once? Where do linear
+models fail, and what kinds of branch exist?
+
+\section{Project Overview}
+
+This project builds the full pipeline: a parser for the
+CBP2025 traces~\cite{cbp2025}; a simulator with always-taken,
+bimodal, gshare and perceptron predictors written from
+scratch; sweeps over 1,230 configurations; an offline
+comparison with eleven scikit-learn/XGBoost models on the 20
+hardest branches; an XOR (linear-separability) study; and
+clustering and regression of branch behaviour.
+Chapters~\ref{ch:lit}--\ref{ch:concl} cover the literature,
+objectives, methodology, results and conclusions.
+
+% =====================================================
+% CHAPTER 2: LITERATURE SURVEY
+% =====================================================
+
+\chapter{Literature Survey}
+\label{ch:lit}
+
+\section{Counter-Based Predictors}
+
+\textbf{Smith (1981)}~\cite{smith1981} studied a range of
+branch prediction strategies and introduced the
+\emph{2-bit saturating counter}: a small state machine with
+four states (strongly/weakly not-taken, weakly/strongly
+taken) that moves one step towards each actual outcome.
+Two wrong guesses in a row are needed to flip its
+prediction, so a loop branch that is taken many times and
+then exits once costs only one misprediction. A table of
+such counters indexed by the branch address is called a
+\emph{bimodal} predictor. It learns each branch's bias but
+ignores context.
+
+\textbf{Yeh and Patt (1991)}~\cite{yehpatt1991} introduced
+\emph{two-level adaptive} prediction: the first level
+records the recent outcomes (a history register), and the
+second level is a table of counters indexed by that
+history. This lets the predictor learn patterns such as
+``taken, taken, not-taken'' rather than just a bias.
+
+\textbf{McFarling (1993)}~\cite{mcfarling1993} proposed
+\emph{gshare}, which indexes a single counter table with
+the branch address XOR-ed with the global history. The XOR
+spreads different (branch, history) pairs across the table
+at no extra cost. gshare became the standard baseline in
+academic studies.
+
+\section{Neural and Perceptron Predictors}
+
+\textbf{Jim\'enez and Lin (2001)}~\cite{jimenez2001}
+introduced the perceptron predictor that this project
+re-implements. Each branch hashes to a row of small integer
+weights; the prediction is the sign of the dot product of
+the weights with the $\pm1$ history. Training uses a margin
+$\theta = \lfloor1.93h + 14\rfloor$, so the perceptron keeps
+learning even when correct but not confident. On SPEC2000
+they reported a 10.1\% lower misprediction rate than gshare
+at a 4 KB budget. They also noted the main weakness: a
+single perceptron can only learn \emph{linearly separable}
+functions, so it cannot learn XOR-type correlations.
+
+\textbf{Jim\'enez (2003)}~\cite{jimenez2003} reduced the
+perceptron's latency with \emph{path-based} neural
+prediction, which pipelines the dot product across
+successive branches, making it practical for real cores.
+Perceptron-style predictors have since been used in
+commercial processors, including AMD's Zen family.
+
+\section{TAGE and the State of the Art}
+
+\textbf{Seznec and Michaud (2006)}~\cite{seznec2006}
+proposed \emph{TAGE}, which uses several tables indexed by
+geometrically increasing history lengths, each entry tagged
+to avoid aliasing. TAGE and its successor
+\textbf{TAGE-SC-L}~\cite{seznec2016}, which adds a
+perceptron-like statistical corrector and a loop predictor,
+have won most championship branch prediction contests. The
+CBP2025 organisers publish TAGE-SC-L's MPKI on every
+training trace~\cite{cbp2025}; this project uses those
+numbers as a measure of how hard each program is.
+
+\section{Machine Learning beyond Hardware Predictors}
+
+\textbf{Calder et al. (1997)}~\cite{calder1997} used neural
+networks and decision trees to predict branch direction
+\emph{statically}, from program features at compile time,
+an early example of applying general ML to branches.
+
+\textbf{Lin and Tarsa (2019)}~\cite{lintarsa2019} argued
+that branch prediction ``is not a solved problem'': a few
+\emph{hard-to-predict} static branches cause most of the
+remaining mispredictions, and offline deep models trained on
+these branches can predict some of them better than TAGE.
+\textbf{Zangeneh et al. (2020)}~\cite{branchnet2020}
+followed with \emph{BranchNet}, convolutional networks
+trained offline per program and deployed as small on-chip
+helpers for hard branches.
+
+\section{Summary of the Literature}
+
+\begin{table}[H]
+\centering
+\small
+\begin{tabularx}{\linewidth}{|l|L|L|}
+  \hline
+  \textbf{Work} & \textbf{Idea} & \textbf{Limitation} \\
+  \hline
+  Smith 1981 & 2-bit counter per branch (bimodal) &
+    No context; cannot learn patterns \\
+  \hline
+  Yeh \& Patt 1991 & Two-level: history indexes counters &
+    Table doubles per extra history bit \\
+  \hline
+  McFarling 1993 & gshare: address XOR history &
+    Same exponential cost; aliasing \\
+  \hline
+  Jim\'enez \& Lin 2001 & Perceptron per branch, linear cost in $h$ &
+    Only linearly separable functions \\
+  \hline
+  Seznec 2006/2016 & TAGE / TAGE-SC-L, tagged multi-length tables &
+    Complex; state of the art \\
+  \hline
+  Lin \& Tarsa 2019; BranchNet 2020 & Offline deep models for hard branches &
+    Need offline training per program \\
+  \hline
+\end{tabularx}
+\caption{Summary of the surveyed predictors}
+\label{tab:lit}
+\end{table}
+
+% =====================================================
+% CHAPTER 3: OBJECTIVES AND RESEARCH GAP
+% =====================================================
+
+\chapter{Objectives and Research Gap}
+\label{ch:obj}
+
+\section{Research Gap}
+
+The literature leaves several gaps that a course-scale
+project can address:
+\begin{enumerate}
+  \item \textbf{No public evaluation on CBP2025 traces.} The
+        perceptron predictor was evaluated on SPEC2000 in
+        2001. CBP2025 provides new AArch64 traces of modern
+        workloads, and we found no published from-scratch
+        re-evaluation of the original perceptron on them.
+  \item \textbf{Online hardware vs offline ML is rarely
+        compared directly.} Hardware papers compare
+        predictors with each other; ML papers compare deep
+        models with TAGE. Few studies put an 8-bit online
+        perceptron side by side with standard scikit-learn
+        classifiers on the \emph{same} test executions, with
+        a time-ordered split.
+  \item \textbf{Linear separability is usually argued, not
+        measured.} The XOR limitation is well known in
+        theory, but how often real hard branches are
+        actually non-linear is rarely measured.
+  \item \textbf{Difficulty is rarely a variable}: does the
+        perceptron help more on hard programs?
+  \item \textbf{Branch behaviour is not usually studied with
+        unsupervised learning.} Clustering branches by
+        behaviour could show whether ``types'' of branches
+        are shared across programs.
+\end{enumerate}
+
+\section{Objectives}
+
+\begin{enumerate}
+  \item Build a correct, tested parser and simulator for
+        CBP2025 conditional branches.
+  \item Implement always-taken, bimodal, gshare and the
+        perceptron predictor from scratch, and evaluate them
+        with full classification metrics (confusion matrix,
+        precision, recall, F1) and MPKI.
+  \item Replicate the budget-vs-misprediction result of
+        Jim\'enez and Lin; study history length and $\theta$.
+  \item Compare the online perceptron with eleven offline
+        classifiers on the 20 hardest branches using a
+        time-ordered split, cross-validation and grid
+        search.
+  \item Demonstrate the XOR limitation on synthetic data
+        and look for it in real branches.
+  \item Cluster branches (Ward, DBSCAN) and regress
+        misprediction on hardware parameters.
+\end{enumerate}
+
+% =====================================================
+% CHAPTER 4: METHODOLOGY
+% =====================================================
+
+\chapter{Methodology}
+\label{ch:method}
+
+Figure~\ref{fig:pipeline} shows the pipeline. Each stage is
+a Python script that reads the output of the previous one,
+so the whole study can be rebuilt with one command.
+
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}[
+  box/.style={draw, rounded corners, fill=blue!6, minimum
+    width=2.4cm, minimum height=1cm, align=center,
+    font=\footnotesize},
+  arr/.style={-{Stealth}, thick}]
+  \node[box] (raw) {CBP2025\\\code{int.tar.xz}};
+  \node[box, right=0.5cm of raw] (parse) {Parser\\\code{parse\_trace.py}};
+  \node[box, right=0.5cm of parse] (npz) {Branch stream\\\code{.npz}};
+  \node[box, below=0.8cm of raw] (sim) {Simulator\\\code{sim.py}};
+  \node[box, right=0.5cm of sim] (sweep) {Sweeps\\\code{sweep.py}};
+  \node[box, right=0.5cm of sweep] (off) {Offline ML\\\code{offline.py}};
+  \node[box, below=0.8cm of sim] (clu) {Clustering\\\code{cluster.py}};
+  \node[box, right=0.5cm of clu] (reg) {Regression\\\code{regress.py}};
+  \node[box, right=0.5cm of reg] (fig) {Figures, report\\notebook};
+  \draw[arr] (raw) -- (parse);
+  \draw[arr] (parse) -- (npz);
+  \draw[arr] (npz.south) -- ++(0,-0.4) -| (sim.north);
+  \draw[arr] (sim) -- (sweep);
+  \draw[arr] (sweep) -- (off);
+  \draw[arr] (off.south) -- ++(0,-0.4) -| (clu.north);
+  \draw[arr] (clu) -- (reg);
+  \draw[arr] (reg) -- (fig);
+\end{tikzpicture}
+\caption{Project pipeline from raw traces to results}
+\label{fig:pipeline}
+\end{figure}
+
+\section{Step 1: Data Source and Selection}
+
+\textbf{Where the data came from.} The data are the official
+training traces of CBP2025~\cite{cbp2025}, the 2025
+Championship Branch Prediction organised at ISCA. Each trace
+records every instruction of a real AArch64 program run:
+its address, type, register values and, for branches,
+whether it was taken. The full training set is 78 GB in
+several categories (int, fp, media, web, compress, infra).
+
+\textbf{Why only the int category.} Integer programs
+(compilers, interpreters, databases) are the classic hard
+case for branch prediction, because their control flow
+depends on data. We downloaded only the \code{int} archive
+(about 4.7 GB, 37 traces) to stay within disk space and
+time.
+
+\textbf{Why these five traces.} The organisers publish the
+misprediction rate of the state-of-the-art predictor
+TAGE-SC-L, in mispredictions per thousand instructions
+(MPKI), for every training trace. We used this as a
+\emph{difficulty} score and picked five traces that span
+the range, from the hardest in the whole training set to an
+easy one. The reference values were checked against the
+official CSV file.
+
+\begin{table}[H]
+\centering
+\begin{tabular}{|l|r|l|}
+  \hline
+  \textbf{Trace} & \textbf{TAGE-SC-L MPKI} & \textbf{Role} \\
+  \hline
+  int\_21 & 24.77 & hardest trace in the training set \\
+  int\_1  & 11.56 & hard \\
+  int\_0  & 5.02  & medium \\
+  int\_23 & 3.36  & median of the int set \\
+  int\_26 & 1.24  & easy \\
+  \hline
+\end{tabular}
+\caption{The five int traces, chosen by reference difficulty}
+\label{tab:traces}
+\end{table}
+
+\section{Step 2: Parsing and Pre-processing}
+
+Each trace is an \code{.xz}-compressed binary file of
+variable-length records. A parser written with Numba (a
+just-in-time compiler for Python) decodes the records and
+keeps only \emph{conditional} branches (instruction type 3).
+
+\textbf{Attributes kept and why.} Out of everything in the
+trace, only three per-branch attributes are stored:
+\begin{itemize}
+  \item \code{pc} (the branch's address): identifies the
+        \emph{static} branch, i.e.\ the line of code. Every
+        predictor uses it to choose which counter or weight
+        row to use.
+  \item \code{taken} (0/1): the actual outcome, which is the
+        \textbf{label} of the classification problem and,
+        once known, becomes part of the history (the
+        \textbf{features}) for later branches.
+  \item \code{instr\_idx} (the instruction number): needed
+        to compute MPKI (mispredictions per 1000
+        instructions) and to split each trace into a
+        warm-up half and a scored half.
+\end{itemize}
+Register values, memory addresses and unconditional or
+indirect branches were dropped because the predictors being
+studied only see branch-outcome history.
+
+\textbf{Truncation.} Each trace is cut at 20 million
+instructions to bound the run time of 1,230 simulations on
+a laptop. \textbf{Validation.} The parser is cross-checked
+against a slow pure-Python reference parser, tested to give
+identical results whatever the read-chunk size, and raises
+an error if data are left over at end of file (a sign of
+misaligned decoding).
+
+\textbf{Exploratory data analysis.} Table~\ref{tab:eda}
+summarises the parsed traces. Figure~\ref{fig:eda} shows
+that most branches are strongly biased (taken rate near 0
+or 1) and that a small number of static branches account
+for most executions; this is why simple predictors already
+do well and why a few hard branches dominate the errors.
+
+\begin{table}[H]
+\centering
+\begin{tabular}{|l|r|r|r|r|}
+  \hline
+  \textbf{Trace} & \textbf{Cond.\ branches} & \textbf{Static} &
+    \textbf{Taken rate} & \textbf{TAGE MPKI} \\
+  \hline
+  int\_21 & 4,554,723 & 161   & 30.2\% & 24.77 \\
+  int\_1  & 3,539,968 & 40    & 42.2\% & 11.56 \\
+  int\_0  & 3,146,710 & 302   & 40.7\% & 5.02 \\
+  int\_23 & 2,659,877 & 705   & 33.6\% & 3.36 \\
+  int\_26 & 1,062,663 & 1,451 & 28.1\% & 1.24 \\
+  \hline
+\end{tabular}
+\caption{Dataset summary (first 20M instructions of each trace)}
+\label{tab:eda}
+\end{table}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.42\linewidth]{int_eda_taken_rate_hist.png}
+\includegraphics[width=0.42\linewidth]{int_eda_exec_counts.png}
+\caption{EDA: distribution of per-branch taken rate (left)
+and execution counts of static branches (right)}
+\label{fig:eda}
+\end{figure}
+
+\section{Step 3: Predictors}
+
+All predictors are Numba kernels that walk the branch
+stream once, doing \emph{predict $\rightarrow$ compare
+$\rightarrow$ update} for each branch, exactly as hardware
+would.
+
+\begin{itemize}
+  \item \textbf{Always-taken}: predicts taken every time; the
+        ``majority class'' baseline.
+  \item \textbf{Bimodal}: $N$ 2-bit counters (0--3, starting
+        at 2), index \code{(pc >> 2) mod N}, predict taken if
+        the counter is $\geq 2$. Budget $= 2N$ bits.
+  \item \textbf{gshare}: the same counters indexed by
+        \code{((pc >> 2) XOR ghr) mod N}, where \code{ghr}
+        holds the last $\log_2 N$ outcomes.
+  \item \textbf{Perceptron}: described next.
+\end{itemize}
+
+\subsection{The Perceptron Predictor}
+
+The history is encoded as $x_1, \ldots, x_h \in \{-1, +1\}$
+(+1 = taken), with a bias input $x_0 = 1$. The $\pm1$
+encoding (rather than 0/1) matters: a not-taken outcome can
+then \emph{push the sum down}, so each weight learns both
+``taken here means taken'' and ``not taken here means
+taken''. A weight table $W$ has $N$ rows of $h+1$ integers
+clipped to $[-128, 127]$ (8 bits). For a branch at address
+$pc$:
+\begin{align*}
+  i &= (pc \gg 2) \bmod N, \qquad
+  y = W_{i,0} + \sum_{j=1}^{h} W_{i,j}\,x_j, \\
+  \text{predict} &= \text{taken if } y \geq 0.
+\end{align*}
+After the outcome $t \in \{-1,+1\}$ is known, the row is
+trained if the prediction was wrong \emph{or}
+$|y| \leq \theta$:
+\[
+  W_{i,j} \leftarrow \operatorname{clip}(W_{i,j} + t\,x_j),
+  \qquad \theta = \lfloor 1.93h + 14 \rfloor .
+\]
+The margin $\theta$ makes the perceptron keep learning until
+it is confidently right, which gives a more robust boundary.
+Finally the outcome is shifted into the history. The budget
+is $N(h+1) \cdot 8$ bits, linear in $h$.
+
+\textbf{Worked example} ($h = 2$). Let $W_i = (1, 2, -3)$ and
+history $x = (1, +1, -1)$. Then
+$y = 1 + 2\cdot1 + (-3)\cdot(-1) = 6 \geq 0$, so the
+prediction is taken. If the branch is actually not taken
+($t = -1$), the prediction was wrong and the update gives
+$W_i = (1-1,\ 2-1,\ -3+1) = (0, 1, -2)$, moving the sum
+towards the correct side.
+
+\section{Step 4: Evaluation Protocol}
+
+\textbf{Warm-up.} Predictors start empty, so the first half
+of every trace is used only for learning; only branches in
+the second half (\code{instr\_idx} $\geq$ \code{n\_instr}/2)
+are scored, following the CBP convention.
+
+\textbf{Metrics.} With \emph{taken} as the positive class
+we compute the confusion matrix (TP, FP, TN, FN), accuracy,
+misprediction rate, precision, recall, F1 and specificity,
+plus \textbf{MPKI} $=$ mispredictions $/$ instructions in
+the scored window $\times 1000$, the standard measure in
+computer architecture. Per static branch we also record
+executions, mispredictions, taken rate and \emph{flip rate}
+(the fraction of consecutive executions with different
+outcomes).
+
+\textbf{Testing.} Eleven unit tests check the predictors on
+hand-checked sequences and synthetic streams: an
+always-taken branch is learned at once, an alternating
+branch is learned from history, and the XOR branch defeats
+the perceptron.
+
+\section{Step 5: Parameter Sweeps}
+
+To replicate the paper's budget curve, we swept the
+perceptron over $h \in \{4, 8, 12, 16, 24, 32, 48, 64\}$,
+$N \in \{64, 128, \ldots, 4096\}$ and $\theta$ multipliers
+$\{0.5, 1, 1.5, 2\}$, and bimodal and gshare over $2^k$
+counters for $k = 10 \ldots 20$: 1,230 runs over the five
+traces. Results are cached so an interrupted sweep resumes.
+
+\section{Step 6: Offline Machine Learning}
+
+\textbf{Branches.} We selected the 20 static branches with
+the most mispredictions under the perceptron: 10 from
+int\_21, 6 from int\_1, 3 from int\_23 and 1 from int\_0.
+
+\textbf{Dataset.} One row per execution of the branch.
+Features: the last 32 global outcomes (0/1) just before
+that execution. Label: taken. $h = 32$ was chosen because
+the sweeps showed history beyond about 32 bits adds little.
+
+\textbf{Time-ordered split.} The first 70\% of executions
+are training data, the last 30\% test data, with at most
+30,000 recent rows each (10,000 for SVC and kNN for speed).
+A random split would be wrong here: neighbouring executions
+have almost identical histories, so the model would be
+tested on near-copies of rows it was trained on, and would
+effectively use the future to predict the past.
+Cross-validation therefore uses \code{TimeSeriesSplit(5)},
+and \code{GridSearchCV} tunes logistic regression ($C$),
+kNN ($k$) and the decision tree (depth).
+
+\textbf{Models.} Logistic regression, Bernoulli Naive Bayes,
+kNN, linear SVC, SVC (RBF kernel), decision tree, random
+forest, AdaBoost, XGBoost~\cite{xgboost} and an MLP, all
+from scikit-learn~\cite{sklearn} except XGBoost, plus a
+majority-class baseline and the \textbf{online perceptron's
+own predictions} on the same test executions. All seeds are
+fixed (\code{random\_state=0}).
+
+\section{Step 7: Clustering and Regression}
+
+\textbf{Clustering.} We pooled the 537 static branches with
+at least 1,000 scored executions. Features were chosen to
+describe \emph{how} a branch behaves: taken rate (bias),
+flip rate (how often it switches), $\log_{10}$ execution
+count (importance), misprediction rate under bimodal, gshare
+and perceptron (difficulty for each method) and the
+perceptron's gain over bimodal (how much history helps).
+All features were standardised so that no single scale
+dominates. The trace name was kept as a \emph{label}, not a
+feature, so we could test whether clusters cross programs.
+We ran \textbf{Ward hierarchical clustering}~\cite{ward1963}
+(choosing $k$ from the dendrogram and silhouette) and
+\textbf{DBSCAN}~\cite{dbscan} (choosing \code{eps} from the
+elbow of the $k$-distance plot).
+
+\textbf{Regression.} From the sweep results we regressed the
+perceptron's misprediction rate on $\log_2 N$ and $h$ with
+linear and degree-2 polynomial models, with and without a
+per-trace term, holding out whole configurations (210
+training and 70 test rows).
+
+% =====================================================
+% CHAPTER 5: RESULTS AND DISCUSSION
+% =====================================================
+
+\chapter{Results and Discussion}
+\label{ch:results}
+
+\section{Baseline Comparison at about 4 KB}
+
+Table~\ref{tab:base} compares the four predictors at
+roughly equal budget (bimodal and gshare: 4 KB; perceptron:
+$N = 256$, $h = 16$, 4.25 KB).
+
+\begin{table}[H]
+\centering
+\begin{tabular}{|l|r|r|r|r|r|}
+  \hline
+  \textbf{Trace} & \textbf{Always-T} & \textbf{Bimodal} &
+    \textbf{gshare} & \textbf{Perceptron} & \textbf{Perc.\ MPKI} \\
+  \hline
+  int\_26 & 74.0\% & 8.2\%  & 7.0\%  & \textbf{5.2\%}  & 2.79 \\
+  int\_23 & 66.4\% & 7.5\%  & 4.8\%  & \textbf{4.1\%}  & 5.49 \\
+  int\_0  & 59.5\% & 5.5\%  & 5.2\%  & \textbf{4.2\%}  & 6.76 \\
+  int\_1  & 58.0\% & 12.6\% & 9.8\%  & \textbf{9.4\%}  & 16.65 \\
+  int\_21 & 69.8\% & 12.6\% & 12.9\% & \textbf{11.6\%} & 26.42 \\
+  \hline
+\end{tabular}
+\caption{Misprediction rate of each predictor at about 4 KB}
+\label{tab:base}
+\end{table}
+
+The perceptron is the best predictor on all five traces, and
+every predictor does worse on the hardest trace (int\_21)
+than on the easiest (int\_26). Always-taken is very poor
+because only 28--42\% of branches are taken in these
+programs.
+
+As a classifier, the perceptron on int\_21 reaches
+precision 0.830, recall 0.775, F1 0.802 and specificity
+0.931 (TP 533,985, FP 109,456, TN 1,479,584, FN 154,716).
+Accuracy alone would hide that always-taken has recall 1.0
+but precision 0.30; F1 balances the two, which is why it is
+reported alongside accuracy.
+
+\textbf{An unexpected result.} On int\_21, gshare (12.9\%)
+is slightly \emph{worse} than bimodal (12.6\%). We did not
+test the cause. A plausible explanation is that int\_21's
+hard branches depend on data rather than on history, so
+spreading each branch over many history-indexed counters
+dilutes its training without adding information. We report
+it rather than hide it.
+
+\section{Misprediction versus Hardware Budget}
+
+Figure~\ref{fig:budget} reproduces the central result of
+Jim\'enez and Lin. For each budget it shows the best
+configuration of each predictor, averaged over the five
+traces.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.62\linewidth]{budget_vs_mr.png}
+\caption{Misprediction rate vs hardware budget (best
+configuration per budget, mean over five traces)}
+\label{fig:budget}
+\end{figure}
+
+\begin{table}[H]
+\centering
+\begin{tabular}{|l|r|r|r|}
+  \hline
+  \textbf{Budget} & \textbf{Bimodal} & \textbf{gshare} &
+    \textbf{Perceptron} \\
+  \hline
+  $\leq$ 4 KB  & 9.3\% & 7.9\% & \textbf{6.8\%} \\
+  $\leq$ 16 KB & 9.2\% & 7.2\% & \textbf{6.3\%} \\
+  $\leq$ 64 KB & 9.2\% & 6.9\% & \textbf{6.1\%} \\
+  \hline
+\end{tabular}
+\caption{Mean misprediction rate of the best configuration
+under each budget}
+\label{tab:budget}
+\end{table}
+
+The perceptron is about one percentage point better than
+gshare at every budget, and the perceptron at only 0.8 KB
+(8.0\%) matches gshare at about 4 KB (7.9\%). Bimodal
+plateaus near 9.2\% because it ignores history: once every
+branch has its own counter, more memory cannot help it. The
+perceptron wins because its cost is linear in history
+length, so at the same budget it can look much further back
+than gshare.
+
+\section{Effect of History Length and $\theta$}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.52\linewidth]{history_vs_mr.png}\hfill
+\includegraphics[width=0.46\linewidth]{theta_effect.png}
+\caption{Misprediction rate vs history length at fixed budgets
+(left) and effect of the training margin $\theta$ (right)}
+\label{fig:hist}
+\end{figure}
+
+At a 16 KB budget (Figure~\ref{fig:hist}), misprediction
+falls from 8.0\% at $h = 4$ to 6.7\% at $h = 16$, 6.4\% at
+$h = 32$ and 6.3\% at $h = 48$, then rises to 6.5\% at
+$h = 64$. Longer history helps until the fixed budget leaves
+too few rows, after which different branches start sharing
+(``aliasing'') weight rows.
+
+At $N = 512$, $h = 16$, the $\theta$ multipliers 0.5, 1,
+1.5 and 2 give 6.85\%, 6.74\%, 6.76\% and 6.80\%
+(Figure~\ref{fig:hist}, right). The paper's $\theta$ is best, but
+only by about 0.1 point. Removing the margin entirely
+($\theta = 0$) hurts clearly: at $N = 256$, $h = 16$ the
+rate rises from 5.1\% to 6.8\% on int\_26 and from 11.6\% to
+13.9\% on int\_21. Without a margin the perceptron stops
+training as soon as it is barely right, and the next small
+change in history flips it.
+
+\section{Does the Perceptron Help More on Hard Programs?}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.48\linewidth]{difficulty_gain.png}
+\caption{Perceptron gain over gshare vs program difficulty
+($\leq$ 4 KB)}
+\label{fig:diff}
+\end{figure}
+
+The perceptron's gain over gshare (percentage points) is
+1.31 on int\_26, 1.25 on int\_23, 1.02 on int\_0, 1.64 on
+int\_1 and 1.31 on int\_21 (Figure~\ref{fig:diff}). The gain
+is positive everywhere but shows \textbf{no trend with
+difficulty}. With only five programs we claim no more than
+that.
+
+\section{What the Weights Look At}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.72\linewidth]{weight_heatmap.png}
+\caption{Absolute weight by history position for the ten
+most executed branches of int\_0 and int\_21}
+\label{fig:heat}
+\end{figure}
+
+Because the perceptron is a linear model, its weights are
+directly interpretable: a large $|W_{i,j}|$ means the
+outcome $j$ branches ago matters for branch $i$. In int\_0
+the large weights sit on the first few history positions,
+and a couple of branches depend strongly on positions 2--3.
+In int\_21 the weight is spread over many positions, some
+far back (Figure~\ref{fig:heat}). The perceptron thus picks
+out specific earlier branches, and these differ from
+program to program.
+
+\section{Linear Separability: the XOR Test}
+
+We built a synthetic stream in which two random branches A
+and B are followed by a branch C $=$ A XOR B.
+
+\begin{table}[H]
+\centering
+\begin{tabular}{|l|r|}
+  \hline
+  \textbf{Predictor} & \textbf{Accuracy on C} \\
+  \hline
+  Perceptron, $h = 8$  & 0.499 \\
+  Perceptron, $h = 32$ & 0.505 \\
+  Bimodal              & 0.560 \\
+  gshare               & \textbf{0.951} \\
+  \hline
+\end{tabular}
+\caption{Accuracy on the synthetic XOR branch}
+\label{tab:xor}
+\end{table}
+
+The perceptron stays at chance (Table~\ref{tab:xor})
+because no straight line separates the XOR truth table:
+(T,T) and (N,N) give not-taken, (T,N) and (N,T) give taken.
+gshare succeeds because it simply keeps a separate counter
+for each history pattern. This is the classic limitation of
+a single-layer perceptron.
+
+\section{Offline Machine Learning on the Hardest Branches}
+
+\begin{table}[H]
+\centering
+\begin{tabular}{|l|r|r|r|r|}
+  \hline
+  \textbf{Model} & \textbf{Accuracy} & \textbf{Precision} &
+    \textbf{Recall} & \textbf{F1} \\
+  \hline
+  XGBoost                    & \textbf{0.768} & 0.684 & 0.612 & \textbf{0.634} \\
+  MLP                        & 0.756 & 0.661 & 0.614 & 0.629 \\
+  Decision tree              & 0.760 & 0.667 & 0.615 & 0.627 \\
+  Random forest              & 0.758 & 0.666 & 0.606 & 0.626 \\
+  kNN                        & 0.747 & 0.638 & 0.610 & 0.615 \\
+  SVC (RBF)                  & 0.760 & 0.688 & 0.586 & 0.606 \\
+  \textit{Online perceptron (8-bit)} & 0.764 & 0.648 & 0.583 & 0.594 \\
+  Bernoulli NB               & 0.685 & 0.605 & 0.637 & 0.592 \\
+  Logistic regression        & 0.752 & 0.631 & 0.566 & 0.575 \\
+  Linear SVC                 & 0.753 & 0.634 & 0.560 & 0.571 \\
+  AdaBoost                   & 0.749 & 0.625 & 0.560 & 0.569 \\
+  Majority class             & 0.682 & 0.294 & 0.450 & 0.353 \\
+  \hline
+\end{tabular}
+\caption{Offline models vs the online perceptron (mean over
+the 20 hardest branches, time-ordered test split)}
+\label{tab:offline}
+\end{table}
+
+Offline models see all the training data at once, with
+unlimited memory and full floating-point precision; the
+hardware perceptron learns online with 8-bit weights. Yet
+the gap is small (Table~\ref{tab:offline}): the best offline
+model, XGBoost, is only 0.4 points of accuracy (0.768 vs
+0.764) and 4 points of F1 above the online perceptron. The
+online perceptron even beats the offline \emph{linear}
+models (logistic regression, linear SVC) in accuracy,
+because it keeps learning during the test period while they
+are frozen. All models remain fairly close to the
+majority-class baseline in accuracy, which suggests that
+these hardest branches depend mostly on \emph{data values},
+not on branch history, so no history-only model can do much
+better.
+
+\textbf{Is there real XOR in the traces?} Comparing the best
+linear and best non-linear model on each branch, the largest
+gap was 4.7 points (int\_21, branch \code{0x2a3344}: 0.715
+vs 0.762); five branches exceeded 3 points and none 5. For
+that branch, a decision tree found that history bits 6, 12
+and 16 matter most, but their truth table looks
+\emph{additive} (taken rate rising from 0.46 to 0.82 as more
+of them are set), not XOR-like (Figure~\ref{fig:sep}). We
+therefore did not find a real XOR-like branch: the
+perceptron's XOR weakness is real but rarely the bottleneck
+on these traces.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.72\linewidth]{separability.png}
+\caption{Best linear vs best non-linear model per branch,
+and the key-bit truth table of the largest-gap branch}
+\label{fig:sep}
+\end{figure}
+
+\section{Clustering of Branch Behaviour}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.42\linewidth]{cluster_dendrogram.png}
+\includegraphics[width=0.42\linewidth]{cluster_kdistance.png}
+\caption{Ward dendrogram (left) and the $k$-distance plot used
+to choose DBSCAN's eps (right)}
+\label{fig:clu1}
+\end{figure}
+
+\textbf{Ward hierarchical clustering} gave the highest
+silhouette at $k = 2$ (0.578):
+\begin{itemize}
+  \item \textbf{Biased / easy} (456 branches): flip rate
+        0.03, bimodal misprediction 2.1\%.
+  \item \textbf{Frequently switching / hard} (81 branches):
+        flip rate 0.40, misprediction 33\% under bimodal,
+        24\% under gshare and 21.5\% under the perceptron.
+        History helps by 11 points, yet they remain hard.
+\end{itemize}
+
+\textbf{DBSCAN} (\code{min\_samples} = 5, eps = 1.62 from the
+elbow in Figure~\ref{fig:clu1}) found a main cluster of 514
+biased branches, a small cluster of 10 \emph{history-correlated}
+branches (flip rate 0.58; bimodal misprediction 30.7\% but
+only 1.8\% for gshare and 2.0\% for the perceptron), all
+from int\_23 and int\_26, and 13 noise points. Silhouette
+excluding noise: 0.535.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.75\linewidth]{cluster_pca.png}
+\caption{Clusters on the first two principal components,
+and the same points coloured by trace}
+\label{fig:pca}
+\end{figure}
+
+Both Ward clusters contain branches from every trace
+(Figure~\ref{fig:pca}), so behaviour types are
+\textbf{universal across programs}; what differs is their
+share (35 of 87 branches in int\_21 are hard, but only 15 of
+278 in int\_23).
+
+\section{Regression of Misprediction on Hardware Parameters}
+
+\begin{table}[H]
+\centering
+\begin{tabular}{|l|r|}
+  \hline
+  \textbf{Model} & \textbf{Held-out $R^2$} \\
+  \hline
+  Linear: $\log_2 N + h$              & 0.02 \\
+  Polynomial (degree 2)               & 0.04 \\
+  Polynomial + trace TAGE MPKI        & 0.91 \\
+  Polynomial + per-trace dummies      & 0.98 \\
+  \hline
+\end{tabular}
+\caption{Regression of perceptron misprediction rate}
+\label{tab:reg}
+\end{table}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.62\linewidth]{regression_residuals.png}
+\caption{Regression: predicted vs actual and residuals on
+held-out configurations}
+\label{fig:reg}
+\end{figure}
+
+Hardware parameters alone explain almost none of the
+variance ($R^2$ 0.02--0.04), while adding the program's
+difficulty raises it to 0.91 and per-trace dummies to 0.98
+(Table~\ref{tab:reg}). In other words, \textbf{which program
+is running matters far more than the size of the
+predictor}; budget and history length have real but
+comparatively small effects (Section~5.2).
+
+\section{Deployment and Reproducibility}
+
+This project is a research simulation rather than a deployed
+application: a branch predictor is ultimately deployed as
+hardware inside a CPU, which is beyond the scope of a course
+project. Instead, the system is packaged so that anyone can
+rebuild every result:
+\begin{itemize}
+  \item \code{make all} runs the tests and regenerates every
+        CSV in \code{results/} and every figure in
+        \code{figures/} from the parsed traces.
+  \item \code{notebooks/02\_results.ipynb} reloads the CSVs
+        and redraws every figure in a few seconds, for live
+        demonstration without re-running sweeps.
+  \item The command-line tools take trace names as
+        arguments, e.g.\ \code{python src/sim.py --traces
+        int\_21\_trace --predictors perceptron}.
+\end{itemize}
+The perceptron itself is hardware-realistic: 8-bit integer
+weights, an add-only update and a budget of a few
+kilobytes. The offline models are \emph{not}: a random
+forest or MLP needs floating-point arithmetic and far more
+memory and time than one clock cycle allows, which is why
+they serve here as an upper bound rather than as candidate
+designs.
+
+\section{Limitations}
+
+\begin{itemize}
+  \item Integer workloads only (five of 37 int traces).
+  \item Traces truncated to 20M instructions, so our MPKI is
+        not directly comparable with the published TAGE-SC-L
+        numbers.
+  \item AArch64 traces; only conditional-branch outcome
+        history is used (no path or local history).
+  \item The perceptron has no aliasing mitigation, and the
+        baselines are simple compared with TAGE.
+  \item Offline models used at most 30,000 training rows per
+        branch and a single time-ordered split.
+  \item With five traces, trends such as ``gain vs
+        difficulty'' cannot be established statistically.
+\end{itemize}
+
+% =====================================================
+% CHAPTER 6: CONCLUSION
+% =====================================================
+
+\chapter{Conclusion}
+\label{ch:concl}
+
+\section{Summary of Findings}
+
+\begin{enumerate}
+  \item A from-scratch perceptron predictor beats bimodal
+        and gshare at equal hardware budget on all five int
+        traces: 6.8\% vs 7.9\% vs 9.3\% mean misprediction at
+        $\leq$ 4 KB, replicating Jim\'enez and Lin on modern
+        CBP2025 traces.
+  \item The best history length is about 24--48 bits; the
+        margin $\theta$ matters (removing it costs 1.7--2.3
+        points) but its exact value matters little.
+  \item The perceptron cannot learn XOR (0.50 vs gshare's
+        0.95 on synthetic data), but no real XOR-like branch
+        was found: the largest linear vs non-linear gap on
+        the hardest branches was 4.7 points.
+  \item The best offline model (XGBoost, F1 0.634) only
+        slightly beats the 8-bit online perceptron (F1
+        0.594): the hardest branches depend on data, not on
+        branch history.
+  \item Branches fall into behaviour types (biased, hard,
+        history-correlated) that are shared across programs,
+        and the program, not the hardware budget, explains
+        most of the variance in misprediction.
+\end{enumerate}
+
+\section{Future Work}
+
+\begin{itemize}
+  \item Evaluate all 37 int traces and the other categories,
+        on full-length traces.
+  \item Add path-based and local-history inputs, and compare
+        with a TAGE implementation.
+  \item Give the offline models data-value features (e.g.\
+        register values) to test whether hard branches
+        become predictable.
+  \item Try a small two-layer network for the few branches
+        where non-linear models win.
+\end{itemize}
+
+\section{Final Remarks}
+
+The project shows that one of the simplest machine-learning
+models, a perceptron with 8-bit weights, is a practical and
+effective classifier under severe hardware constraints. It
+also shows the value of honest evaluation: the expected
+ordering failed on one trace, no real XOR branch appeared,
+and offline models barely beat the online learner. Each of
+these is a result in its own right.
+
+% =====================================================
+% REFERENCES
+% =====================================================
+
+{\small
+\begin{thebibliography}{99}
+\addcontentsline{toc}{chapter}{Bibliography}
+
+\bibitem{jimenez2001} D.~A. Jim\'enez and C.~Lin, ``Dynamic
+  branch prediction with perceptrons,'' in \emph{Proc.\ 7th
+  Int.\ Symp.\ High-Performance Computer Architecture
+  (HPCA)}, 2001, pp.~197--206.
+
+\bibitem{jimenez2003} D.~A. Jim\'enez, ``Fast path-based
+  neural branch prediction,'' in \emph{Proc.\ 36th
+  IEEE/ACM Int.\ Symp.\ Microarchitecture (MICRO)}, 2003.
+
+\bibitem{smith1981} J.~E. Smith, ``A study of branch
+  prediction strategies,'' in \emph{Proc.\ 8th Int.\ Symp.\
+  Computer Architecture (ISCA)}, 1981, pp.~135--148.
+
+\bibitem{yehpatt1991} T.-Y. Yeh and Y.~N. Patt, ``Two-level
+  adaptive training branch prediction,'' in \emph{Proc.\
+  24th Int.\ Symp.\ Microarchitecture (MICRO)}, 1991.
+
+\bibitem{mcfarling1993} S.~McFarling, ``Combining branch
+  predictors,'' DEC Western Research Laboratory, Tech.\ Note
+  TN-36, 1993.
+
+\bibitem{seznec2006} A.~Seznec and P.~Michaud, ``A case for
+  (partially) tagged geometric history length branch
+  prediction,'' \emph{Journal of Instruction-Level
+  Parallelism}, vol.~8, 2006.
+
+\bibitem{seznec2016} A.~Seznec, ``TAGE-SC-L branch
+  predictors again,'' in \emph{5th JILP Workshop on Computer
+  Architecture Competitions (CBP-5)}, 2016.
+
+\bibitem{cbp2025} Championship Branch Prediction 2025
+  (CBP2025), traces and reference results,
+  \url{https://github.com/ramisheikh/cbp2025}.
+
+\bibitem{calder1997} B.~Calder, D.~Grunwald, M.~Jones,
+  D.~Lindsay, J.~Martin, M.~Mozer and B.~Zorn,
+  ``Evidence-based static branch prediction using machine
+  learning,'' \emph{ACM Trans.\ Programming Languages and
+  Systems}, vol.~19, no.~1, 1997.
+
+\bibitem{lintarsa2019} C.-K. Lin and S.~J. Tarsa, ``Branch
+  prediction is not a solved problem: measurements,
+  opportunities, and future directions,'' in \emph{Proc.\
+  IEEE Int.\ Symp.\ Workload Characterization (IISWC)},
+  2019.
+
+\bibitem{branchnet2020} S.~Zangeneh, S.~Pruett, S.~Lym and
+  Y.~N. Patt, ``BranchNet: A convolutional neural network to
+  predict hard-to-predict branches,'' in \emph{Proc.\ 53rd
+  IEEE/ACM Int.\ Symp.\ Microarchitecture (MICRO)}, 2020.
+
+\bibitem{sklearn} F.~Pedregosa \emph{et al.}, ``Scikit-learn:
+  Machine learning in Python,'' \emph{Journal of Machine
+  Learning Research}, vol.~12, pp.~2825--2830, 2011.
+
+\bibitem{xgboost} T.~Chen and C.~Guestrin, ``XGBoost: A
+  scalable tree boosting system,'' in \emph{Proc.\ 22nd ACM
+  SIGKDD}, 2016.
+
+\bibitem{ward1963} J.~H. Ward, ``Hierarchical grouping to
+  optimize an objective function,'' \emph{Journal of the
+  American Statistical Association}, vol.~58, no.~301, 1963.
+
+\bibitem{dbscan} M.~Ester, H.-P. Kriegel, J.~Sander and
+  X.~Xu, ``A density-based algorithm for discovering
+  clusters in large spatial databases with noise,'' in
+  \emph{Proc.\ KDD}, 1996.
+
+\end{thebibliography}
+}
+
+% =====================================================
+% APPENDIX
+% =====================================================
+
+\appendix
+\chapter{Syllabus Mapping}
+\label{app:syl}
+
+\begin{table}[H]
+\centering
+\begin{tabularx}{\linewidth}{|l|L|}
+  \hline
+  \textbf{UML501 unit} & \textbf{Where it is used} \\
+  \hline
+  Data collection / pre-processing & Trace parsing, $\pm1$
+    encoding, dataset construction, truncation \\
+  \hline
+  Classification and evaluation & Every predictor is a
+    classifier; confusion matrix, precision, recall, F1,
+    specificity \\
+  \hline
+  Perceptron / MLP / neural networks & Core predictor; MLP
+    in the offline comparison \\
+  \hline
+  k-NN, SVM, Naive Bayes, decision trees & Offline
+    comparison \\
+  \hline
+  Ensembles (bagging / boosting) & Random forest, AdaBoost,
+    XGBoost \\
+  \hline
+  Cross-validation / tuning & \code{TimeSeriesSplit},
+    \code{GridSearchCV} \\
+  \hline
+  Clustering (hierarchical, density-based) & Ward and DBSCAN
+    on branch behaviour \\
+  \hline
+  Regression & Misprediction vs budget and history length \\
+  \hline
+  Association rules & Not covered \\
+  \hline
+\end{tabularx}
+\caption{Mapping of the project to UML501 units}
+\label{tab:syl}
+\end{table}
+
+\end{document}
