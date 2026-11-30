@@ -24,3 +24,9 @@ The submitted report is `report/UML501_Perceptron_Branch_Prediction_Report.pdf`,
 ```bash
 cd report/latex && tectonic -X compile main.tex && cp main.pdf ../UML501_Perceptron_Branch_Prediction_Report.pdf
 ```
+
+## Presentation
+`presentation/UML501_Perceptron_Branch_Prediction.pptx` (15 slides). Chart data in `presentation/data.json` comes from `results/`. To rebuild:
+```bash
+cd presentation && npm install && node build_presentation.js
+```

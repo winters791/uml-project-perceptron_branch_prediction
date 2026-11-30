@@ -4,3 +4,4 @@ data/parsed/
 traces/
 __pycache__/
 report/latex/main.pdf
+presentation/node_modules/

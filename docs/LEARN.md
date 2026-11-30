@@ -96,12 +96,12 @@ Always quote the file it came from.
 | trace (TAGE MPKI) | always-taken | bimodal | gshare | perceptron |
 |---|---|---|---|---|
 | int_26 (1.24) | 74.0% | 8.2% | 7.0% | **5.2%** |
-| int_23 (3.36) | 66.4% | 7.5% | 4.8% | **4.1%** |
+| int_23 (3.36) | 66.4% | 7.4% | 4.8% | **4.1%** |
 | int_0 (5.02) | 59.5% | 5.5% | 5.2% | **4.2%** |
 | int_1 (11.56) | 58.0% | 12.6% | 9.8% | **9.4%** |
-| int_21 (24.77) | 69.8% | 12.6% | 12.9% | **11.6%** |
+| int_21 (24.77) | 69.8% | 12.5% | 12.9% | **11.6%** |
 
-The perceptron wins on all five. **A surprise:** on int_21 gshare (12.9%) is slightly *worse* than bimodal (12.6%); my own sanity check flagged it and I left it in. Plausible reason (not tested): int_21's hard branches are data-dependent, so the global history is mostly noise, and spreading each branch over many history-dependent counters dilutes training. Don't present this as proven.
+The perceptron wins on all five. **A surprise:** on int_21 gshare (12.9%) is slightly *worse* than bimodal (12.5%); my own sanity check flagged it and I left it in. Plausible reason (not tested): int_21's hard branches are data-dependent, so the global history is mostly noise, and spreading each branch over many history-dependent counters dilutes training. Don't present this as proven.
 
 **`figures/budget_vs_mr.png`** — misprediction vs budget, averaged over the five traces (`results/sweep.csv`). Best config at each budget: at ≤4 KB perceptron 6.8% (h=24, N=128, 3.1 KB) vs gshare 7.9% vs bimodal 9.3%; at ≤16 KB 6.3% vs 7.2% vs 9.2%; at ≤64 KB 6.1% vs 6.9% vs 9.2%. Bimodal goes flat at ~9.2% because it has no history: more counters cannot fix information it does not use. This replicates the paper's message. Note the perceptron already at 0.8 KB (8.0%) matches gshare at ~4 KB (7.9%).
 
@@ -194,7 +194,7 @@ Read this carefully: the best offline model beats the online 8-bit perceptron by
 - MPKI = misses/instructions×1000, scored on the second half.
 - Data: 5 int traces, 20M instr each. TAGE MPKI: int_26 1.24, int_23 3.36, int_0 5.02, int_1 11.56, int_21 24.77.
 - 4 KB mean misprediction: bimodal 9.3%, gshare 7.9%, perceptron 6.8% (best config h=24, N=128).
-- Perceptron beats gshare by 1.0–1.6 pts on every trace; no trend with difficulty. int_21: gshare (12.9%) > bimodal (12.6%).
+- Perceptron beats gshare by 1.0–1.6 pts on every trace; no trend with difficulty. int_21: gshare (12.9%) > bimodal (12.5%).
 - θ=0: int_26 6.8% vs 5.1%.
 - XOR: perceptron 0.50, gshare 0.95.
 - Offline (20 hardest branches): XGBoost F1 0.634/acc 0.768; online perceptron F1 0.594/acc 0.764; majority F1 0.353. Best linear-vs-nonlinear gap on a real branch: 4.7 pts.

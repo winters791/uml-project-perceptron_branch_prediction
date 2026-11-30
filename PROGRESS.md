@@ -9,7 +9,7 @@ All phases done and run on the five int traces (int_21, int_1, int_0, int_23, in
 - [x] 5: clustering (Ward k=2, DBSCAN eps 1.62), regression
 - [x] 6: `docs/LEARN.md`, `notebooks/02_results.ipynb` (executes in ~4 s), README, Makefile
 - [x] 7: final report `report/UML501_Perceptron_Branch_Prediction_Report.pdf` (25 pages, 19 of main content), LaTeX source in `report/latex/` using the TIET class from the SE report. Title page: Udaypratap Singh 1024030698 and Prateek Malpani 1024030340, group 3C41, submitted to Mrs. Reeta. Literature facts verified (Jiménez & Lin abstract: 10.1% over gshare at 4 KB on SPEC 2000; AMD Zen uses a hashed perceptron).
-- [ ] 8: presentation (PPT) in the same style as the SE deck (`~/College/sem5/project_SE/OPS_System_Tracker_Presentation.pptx`)
+- [x] 8: 15-slide deck `presentation/UML501_Perceptron_Branch_Prediction.pptx`, same design as the SE deck, built by `presentation/build_presentation.js` from `presentation/data.json` (exported from `results/`). Fixed two rounding slips found while exporting (bimodal int_21 12.5%, int_23 7.4%) in the report and LEARN.md.
 
 Key numbers: 4 KB mean misprediction bimodal 9.3% / gshare 7.9% / perceptron 6.8%; XOR demo perceptron 0.50 vs gshare 0.95; offline best F1 0.634 (XGBoost) vs online perceptron 0.594.
 
