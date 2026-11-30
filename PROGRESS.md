@@ -15,4 +15,4 @@ Key numbers: 4 KB mean misprediction bimodal 9.3% / gshare 7.9% / perceptron 6.8
 
 Honest findings to remember: gshare is worse than bimodal on int_21; perceptron gain over gshare has no trend with difficulty; no real XOR-like branch found (max linear/non-linear gap 4.7 pts); regression R² is tiny without a per-trace term.
 
-Open: Uday approved deleting `data/raw/int_extract` (raw int .gz traces; parsed copies are in `data/parsed/`), `src/fetch_traces.sh` and the old draft `report/report.{md,pdf,html}`, but the deletion was blocked by the permission check. Keep `data/raw/media/` because `tests/test_media.py` reads it. The 20M cap means the scored window (10M-20M instr) differs from the CBP reference.
+Cleanup done (30 Nov): deleted `data/raw/int_extract`, `src/fetch_traces.sh` and the old draft `report/report.{md,pdf,html}`. Open: Keep `data/raw/media/` because `tests/test_media.py` reads it. The 20M cap means the scored window (10M-20M instr) differs from the CBP reference.
